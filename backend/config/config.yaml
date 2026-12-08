@@ -1,0 +1,19 @@
+env: "local"
+
+psql_database:
+  address: "localhost:5432"
+
+redis_database:
+  address: "localhost:6379"
+
+http_server:
+  address: "localhost:8080"
+
+author:
+  full_name: "Афонин Даниил Витальевич"
+  group: "ТРПО24-4"
+  institution: "Финансовый университет при правительстве РФ"
+  contact: "243191@edu.fa.ru"
+  experience: "Курсовая работа по СТП"
+  start_date: "28.10.2026"
+  end_date: "8.12.2026"

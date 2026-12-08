@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f1eb" />
+    <meta
+      name="description"
+      content="Кадровая картотека предприятия: сотрудники, назначения и документы."
+    />
+    <title>Кадры · Отдел кадров</title>
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="module" src="/assets/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="mast">
+        <div class="brand"><i aria-hidden="true"></i>Кадры</div>
+        <span id="identity">Отдел кадров</span>
+      </div>
+    </header>
+    <div id="layout">
+      <nav aria-label="Основное меню" hidden></nav>
+      <main id="main">
+        <p class="loading">Загрузка…</p>
+        <noscript
+          >Включите JavaScript, чтобы войти в кадровую систему.</noscript
+        >
+      </main>
+    </div>
+    <aside id="notice" role="status" hidden></aside>
+    <dialog aria-labelledby="dialog-title">
+      <div id="dialog-content"></div>
+    </dialog>
+  </body>
+</html>
