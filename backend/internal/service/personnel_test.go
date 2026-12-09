@@ -1,13 +1,16 @@
 package service
 
 import (
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
+
 	"hr-information-system/internal/domain"
-	"testing"
 )
 
 func str(s string) *string { return &s }
+
 func TestEmployeeCard(t *testing.T) {
 	ctx := t.Context()
 	repo := NewMockPersonnelRepository(gomock.NewController(t))
@@ -48,6 +51,7 @@ func TestEmployeeCard(t *testing.T) {
 	repo.EXPECT().DeleteEmployee(ctx, id).Return(domain.Conflict)
 	require.ErrorIs(t, s.DeleteEmployee(ctx, hr, id), domain.Conflict)
 }
+
 func TestInvalidCards(t *testing.T) {
 	s := NewPersonnel(NewMockPersonnelRepository(gomock.NewController(t)))
 	for name, change := range map[string]domain.Changes{
@@ -59,6 +63,7 @@ func TestInvalidCards(t *testing.T) {
 		})
 	}
 }
+
 func TestAssignmentsAndReports(t *testing.T) {
 	ctx := t.Context()
 	repo := NewMockPersonnelRepository(gomock.NewController(t))
@@ -87,6 +92,7 @@ func TestAssignmentsAndReports(t *testing.T) {
 	_, err = s.Assign(ctx, hr, id, previous, a)
 	require.ErrorIs(t, err, domain.Invalid)
 }
+
 func TestDocumentsAndDirectories(t *testing.T) {
 	ctx := t.Context()
 	repo := NewMockPersonnelRepository(gomock.NewController(t))
@@ -116,4 +122,20 @@ func TestDocumentsAndDirectories(t *testing.T) {
 	require.NoError(t, s.DeleteEntry(ctx, hr, "departments", "IT"))
 	entry.Code = "a/b"
 	require.ErrorIs(t, s.SaveEntry(ctx, hr, "departments", entry, true), domain.Invalid)
+}
+
+func TestUpdateEmployeeCanClearOptionalFields(t *testing.T) {
+	repo := NewMockPersonnelRepository(gomock.NewController(t))
+	hr := domain.User{Role: domain.RoleHR}
+	id := int64(42)
+	changes := domain.Changes{Sex: str(" "), Phone: str("")}
+	expected := domain.Changes{Sex: str(""), Phone: str("")}
+	card := domain.Card{Employee: domain.Employee{ID: id}}
+	gomock.InOrder(
+		repo.EXPECT().UpdateEmployee(t.Context(), id, expected),
+		repo.EXPECT().Employee(t.Context(), id).Return(card, nil),
+	)
+	got, err := NewPersonnel(repo).UpdateEmployee(t.Context(), hr, id, changes)
+	require.NoError(t, err)
+	require.Equal(t, card, got)
 }

@@ -1,8 +1,9 @@
 package domain
 
 import (
-	"github.com/stretchr/testify/require"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestActiveStatus(t *testing.T) {
@@ -10,6 +11,7 @@ func TestActiveStatus(t *testing.T) {
 		require.Equal(t, status == UserStatusActive, User{Status: status}.IsActive())
 	}
 }
+
 func TestProblemPreservesCategory(t *testing.T) {
 	err := Explain(Conflict, "overlapping dates")
 	require.EqualError(t, err, "overlapping dates")

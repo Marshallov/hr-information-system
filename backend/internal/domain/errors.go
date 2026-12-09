@@ -18,6 +18,7 @@ type Problem struct {
 }
 
 func (p *Problem) Error() string { return p.Message }
+
 func (p *Problem) Unwrap() error { return p.Kind }
 
 func Explain(kind error, message string) error { return &Problem{Kind: kind, Message: message} }

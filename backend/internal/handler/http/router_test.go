@@ -9,6 +9,7 @@ import (
 
 	"go.uber.org/mock/gomock"
 	"go.uber.org/zap"
+
 	"hr-information-system/internal/config"
 	"hr-information-system/internal/domain"
 )

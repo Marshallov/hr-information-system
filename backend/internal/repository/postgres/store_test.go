@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/pashagolub/pgxmock/v4"
 	"github.com/stretchr/testify/require"
+
 	"hr-information-system/internal/domain"
 )
 
@@ -18,12 +19,15 @@ func mockStore(t *testing.T) (*Store, pgxmock.PgxPoolIface) {
 	t.Cleanup(func() { require.NoError(t, db.ExpectationsWereMet()) })
 	return &Store{db}, db
 }
+
 func one(column string, value any) *pgxmock.Rows {
 	return pgxmock.NewRows([]string{column}).AddRow(value)
 }
+
 func employeeRows() *pgxmock.Rows {
 	return pgxmock.NewRows([]string{"id", "last_name", "first_name", "middle_name", "sex", "birth_date", "phone", "about", "current"}).AddRow(int64(42), "Test", "Anna", "", "", nil, "", "", nil)
 }
+
 func accountRows(role domain.Role) *pgxmock.Rows {
 	return pgxmock.NewRows([]string{"id", "employee_id", "email", "password_hash", "role", "status", "session_version"}).AddRow(int64(7), int64(42), "a@b.test", "hash", role, domain.UserStatusActive, int64(5))
 }
@@ -89,6 +93,7 @@ func TestCreateWithAssignment(t *testing.T) {
 		}
 	}
 }
+
 func TestAssignmentTransactions(t *testing.T) {
 	ctx := t.Context()
 	id, previous := int64(42), int64(1)
@@ -137,6 +142,7 @@ func TestAssignmentTransactions(t *testing.T) {
 	require.Len(t, history, 1)
 	require.Equal(t, previous, history[0].ID)
 }
+
 func TestDirectoriesAndDocuments(t *testing.T) {
 	s, db := mockStore(t)
 	ctx := t.Context()
@@ -164,6 +170,7 @@ func TestDirectoriesAndDocuments(t *testing.T) {
 	db.ExpectExec("DELETE FROM documents").WithArgs(id, "snils").WillReturnResult(pgxmock.NewResult("DELETE", 0))
 	require.ErrorIs(t, s.DeleteDocument(ctx, id, "snils"), domain.Missing)
 }
+
 func TestAccountsAndInvitations(t *testing.T) {
 	s, db := mockStore(t)
 	ctx := t.Context()
@@ -209,6 +216,7 @@ func TestAccountsAndInvitations(t *testing.T) {
 		}
 	}
 }
+
 func TestLastAdministrator(t *testing.T) {
 	for _, others := range []bool{false, true} {
 		s, db := mockStore(t)
@@ -232,6 +240,7 @@ func TestLastAdministrator(t *testing.T) {
 		}
 	}
 }
+
 func TestStatistics(t *testing.T) {
 	s, db := mockStore(t)
 	ctx := t.Context()
@@ -246,6 +255,7 @@ func TestStatistics(t *testing.T) {
 	db.ExpectPing()
 	require.NoError(t, s.Ready(ctx))
 }
+
 func TestDatabaseErrors(t *testing.T) {
 	_, err := Open(t.Context(), "://bad url")
 	require.Error(t, err)
@@ -254,4 +264,31 @@ func TestDatabaseErrors(t *testing.T) {
 	}
 	offline := errors.New("offline")
 	require.ErrorIs(t, classify(offline), offline)
+}
+
+func TestTransferRollsBackWhenNewAssignmentFails(t *testing.T) {
+	store, db := mockStore(t)
+	id, previous := int64(42), int64(7)
+	next := domain.Assignment{Start: "2024-03-01", Department: "IT", Position: "Dev", Grade: "Sr", Salary: "100.00"}
+	db.ExpectBegin()
+	db.ExpectQuery("FROM employees WHERE id=.*FOR UPDATE").WithArgs(id).WillReturnRows(one("id", id))
+	db.ExpectExec("UPDATE assignments SET end_date=").WithArgs(id, previous, next.Start).WillReturnResult(pgxmock.NewResult("UPDATE", 1))
+	db.ExpectQuery("SELECT EXISTS").WithArgs(id, next.Start).WillReturnRows(one("exists", false))
+	db.ExpectQuery("INSERT INTO assignments").WithArgs(id, next.Department, next.Position, next.Grade, next.Salary, next.Start).WillReturnError(&pgconn.PgError{Code: "23503"})
+	db.ExpectRollback()
+	db.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+
+	_, err := store.Assign(t.Context(), id, previous, next)
+	require.ErrorIs(t, err, domain.Conflict)
+}
+
+func TestTerminationRejectsStaleAssignment(t *testing.T) {
+	store, db := mockStore(t)
+	id, assignment := int64(42), int64(7)
+	db.ExpectBegin()
+	db.ExpectQuery("FROM employees WHERE id=.*FOR UPDATE").WithArgs(id).WillReturnRows(one("id", id))
+	db.ExpectExec("UPDATE assignments SET end_date=").WithArgs(id, assignment, "2024-03-01").WillReturnResult(pgxmock.NewResult("UPDATE", 0))
+	db.ExpectRollback()
+	db.ExpectRollback().WillReturnError(pgx.ErrTxClosed)
+	require.ErrorIs(t, store.Terminate(t.Context(), id, assignment, "2024-03-01"), domain.Conflict)
 }

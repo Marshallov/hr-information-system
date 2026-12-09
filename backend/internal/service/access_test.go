@@ -1,10 +1,12 @@
 package service
 
 import (
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
+
 	"hr-information-system/internal/domain"
-	"testing"
 )
 
 // No repository calls are expected for a rejected operation.

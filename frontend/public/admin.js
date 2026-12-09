@@ -17,6 +17,7 @@ import {
   fmtDate,
 } from "./ui.js";
 const statuses = { active: "Активен", blocked: "Заблокирован" };
+
 export async function accounts(params, go) {
   const result = await api("/admin/users?" + params);
   const filters = form(
@@ -91,6 +92,7 @@ export async function accounts(params, go) {
     ),
   ];
 }
+
 export async function invitations() {
   const data = await api("/admin/invitations");
   function invite() {
@@ -148,6 +150,7 @@ export async function invitations() {
     ),
   ];
 }
+
 function formatWait(seconds) {
   const total = Math.round(seconds);
   if (total < 60) return total + " с";

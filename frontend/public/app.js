@@ -13,24 +13,25 @@ import {
 } from "./ui.js";
 import { employees, card, directories, headcount } from "./hr.js";
 import { accounts, invitations, adminStats } from "./admin.js";
-const main = document.querySelector("main"),
-  nav = document.querySelector("nav"),
-  identity = document.querySelector("#identity");
-let user = null,
-  version = 0;
+
+const main = document.querySelector("main");
+const nav = document.querySelector("nav");
+const identity = document.querySelector("#identity");
+
+let user = null;
+let version = 0;
+
 const go = (route) => {
   if (location.hash.slice(1) === route) render();
   else location.hash = route;
 };
+
 function home() {
-  return user.role === "hr"
-    ? "employees"
-    : user.role === "admin"
-      ? "users"
-      : user.employeeId
-        ? "card/" + user.employeeId
-        : "account";
+  if (user.role === "hr") return "employees";
+  if (user.role === "admin") return "users";
+  return user.employeeId ? "card/" + user.employeeId : "account";
 }
+
 function signOut() {
   user = null;
   version++;
@@ -38,6 +39,7 @@ function signOut() {
   history.replaceState(null, "", location.pathname);
   login();
 }
+
 function login(register = false) {
   main.dataset.screen = "login";
   nav.hidden = true;
@@ -96,6 +98,7 @@ function login(register = false) {
     ),
   );
 }
+
 async function render() {
   if (!user) return login();
   const revision = ++version;
@@ -231,6 +234,7 @@ window.addEventListener("session-ended", () => {
   signOut();
   notice("Сессия завершена. Войдите снова.");
 });
+
 async function start() {
   try {
     user = await api("/auth/me");

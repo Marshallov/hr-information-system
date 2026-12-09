@@ -23,6 +23,7 @@ export const dirs = {
 export const today = () => new Date().toISOString().slice(0, 10);
 export const fmtDate = (v) =>
   v ? v.slice(0, 10).split("-").reverse().join(".") : "—";
+
 export function facts(entries) {
   return el(
     "dl",
@@ -30,6 +31,7 @@ export function facts(entries) {
     ...entries.flatMap(([k, v]) => [el("dt", "", k), el("dd", "", v || "—")]),
   );
 }
+
 export function table(headers, rows, emptyMessage = "Записей пока нет.") {
   if (!rows.length) return el("p", "empty", emptyMessage);
   return el(
@@ -49,6 +51,7 @@ export function table(headers, rows, emptyMessage = "Записей пока н�
     ),
   );
 }
+
 export async function api(path, method = "GET", data) {
   const response = await fetch("/api/v1" + path, {
     method,
@@ -77,6 +80,7 @@ export async function api(path, method = "GET", data) {
   }
   return result;
 }
+
 export function notice(msg) {
   const n = document.querySelector("#notice");
   n.textContent = msg;
@@ -84,6 +88,7 @@ export function notice(msg) {
   clearTimeout(notice.timer);
   notice.timer = setTimeout(() => (n.hidden = true), 5000);
 }
+
 export function button(title, fn, cls = "") {
   const b = el("button", cls, title);
   b.type = "button";
@@ -99,6 +104,7 @@ export function button(title, fn, cls = "") {
   };
   return b;
 }
+
 export function field(name, title, options = {}) {
   const { type = "text", value = "", choices, required = false } = options;
   const input = el(
@@ -124,6 +130,7 @@ export function field(name, title, options = {}) {
     if (prop in options) input[prop] = options[prop];
   return el("label", "", title, input);
 }
+
 export function form(fields, submitLabel, save) {
   const f = el("form", "fields", ...fields),
     error = el("div", "error"),
@@ -146,6 +153,7 @@ export function form(fields, submitLabel, save) {
   };
   return f;
 }
+
 export function modal(title, ...nodes) {
   const dialog = document.querySelector("dialog");
   document.querySelector("#dialog-content").replaceChildren(
@@ -160,6 +168,7 @@ export function modal(title, ...nodes) {
   if (!dialog.open) dialog.showModal();
 }
 export const closeModal = () => document.querySelector("dialog").close();
+
 export function edit(title, fields, save, label = "Сохранить") {
   modal(
     title,
@@ -170,9 +179,11 @@ export function edit(title, fields, save, label = "Сохранить") {
     }),
   );
 }
+
 export function remove(title, fn) {
   edit(title, [], fn, "Подтвердить удаление");
 }
+
 export function pager(n, size, total, go) {
   const pages = Math.max(1, Math.ceil(total / size));
   const prev = button("Назад", () => go(n - 1)),

@@ -2,10 +2,11 @@ package schema
 
 import (
 	"errors"
+	"testing"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/pashagolub/pgxmock/v4"
 	"github.com/stretchr/testify/require"
-	"testing"
 )
 
 func TestEnsure(t *testing.T) {

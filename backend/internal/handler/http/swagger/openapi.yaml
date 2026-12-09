@@ -1,0 +1,1641 @@
+openapi: 3.0.3
+info:
+  title: API кадровой системы
+  version: 1.0.0
+  description: Выполните POST /api/v1/auth/login через Try it out или войдите в веб-интерфейсе на том же адресе.
+    Браузер автоматически отправляет HttpOnly cookie hris_session. Сессия действует один час. Запросы с телом
+    принимают один JSON-объект объёмом до 64 КиБ.
+servers:
+- url: /
+tags:
+- name: Состояние
+- name: Доступ
+- name: Сотрудники
+- name: Назначения
+- name: Документы
+- name: Справочники
+- name: Статистика
+- name: Администрирование
+security:
+- sessionCookie: []
+paths:
+  /healthz:
+    get:
+      tags:
+      - Состояние
+      operationId: health
+      summary: Проверить HTTP-сервер
+      description: Доступ без входа.
+      security: []
+      responses:
+        '200':
+          description: Запрос выполнен.
+  /readyz:
+    get:
+      tags:
+      - Состояние
+      operationId: readiness
+      summary: Проверить PostgreSQL и Redis
+      description: Доступ без входа.
+      security: []
+      responses:
+        '200':
+          description: Запрос выполнен.
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/auth/register:
+    post:
+      tags:
+      - Доступ
+      operationId: register
+      summary: Создать аккаунт по приглашению
+      description: Доступ без входа. Одноразовый код действует 24 часа. После регистрации выполните вход.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Register'
+      responses:
+        '201':
+          description: Запись создана.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Доступ
+      operationId: login
+      summary: Войти в систему
+      description: Доступ без входа. Выполните POST /api/v1/auth/login через Try it out или войдите в веб-интерфейсе
+        на том же адресе. Браузер автоматически отправляет HttpOnly cookie hris_session. Сессия действует один
+        час.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Устанавливает hris_session для /api/v1.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/auth/me:
+    get:
+      tags:
+      - Доступ
+      operationId: currentUser
+      summary: Получить текущий аккаунт
+      description: Доступ после входа.
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - Доступ
+      operationId: logout
+      summary: Завершить текущую сессию
+      description: Доступ после входа.
+      responses:
+        '204':
+          description: Операция выполнена.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Удаляет cookie сессии.
+        '401':
+          $ref: '#/components/responses/Error401'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/auth/password:
+    put:
+      tags:
+      - Доступ
+      operationId: changePassword
+      summary: Сменить пароль
+      description: Доступ после входа. После смены пароля требуется новый вход.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePassword'
+      responses:
+        '204':
+          description: Операция выполнена.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Удаляет cookie сессии.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/about:
+    get:
+      tags:
+      - Доступ
+      operationId: getAuthor
+      summary: Получить сведения об авторе
+      description: Доступ после входа.
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Author'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/employees:
+    get:
+      tags:
+      - Сотрудники
+      operationId: listEmployees
+      summary: Найти сотрудников
+      description: Доступ кадровику.
+      parameters:
+      - $ref: '#/components/parameters/employeeSearch'
+      - $ref: '#/components/parameters/department_code'
+      - $ref: '#/components/parameters/position_code'
+      - $ref: '#/components/parameters/grade_code'
+      - $ref: '#/components/parameters/employment_status'
+      - $ref: '#/components/parameters/sort'
+      - $ref: '#/components/parameters/order'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/page_size'
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeePage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags:
+      - Сотрудники
+      operationId: createEmployee
+      summary: Создать кадровую карточку
+      description: Доступ кадровику.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewEmployee'
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/employees/{id}:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    get:
+      tags:
+      - Сотрудники
+      operationId: getEmployee
+      summary: Открыть карточку
+      description: Доступ кадровику или владельцу карточки.
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+    patch:
+      tags:
+      - Сотрудники
+      operationId: updateEmployee
+      summary: Изменить карточку
+      description: Доступ кадровику или владельцу карточки. Владелец может изменить phone и about. Пропущенное
+        поле сохраняет прежнее значение.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeChanges'
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+    delete:
+      tags:
+      - Сотрудники
+      operationId: deleteEmployee
+      summary: Удалить карточку
+      description: Доступ кадровику. Кадровая история, приглашение или привязанный аккаунт препятствуют удалению.
+      responses:
+        '204':
+          description: Операция выполнена.
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/employees/{id}/assignments:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    get:
+      tags:
+      - Назначения
+      operationId: getHistory
+      summary: Посмотреть историю назначений
+      description: Доступ кадровику или владельцу карточки.
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Assignment'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags:
+      - Назначения
+      operationId: assign
+      summary: Оформить назначение
+      description: Доступ кадровику. Дата начала не позднее сегодняшней. Периоды назначений не должны пересекаться.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAssignment'
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assignment'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/employees/{id}/transfers:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    post:
+      tags:
+      - Назначения
+      operationId: transfer
+      summary: Перевести сотрудника
+      description: Доступ кадровику. Закрывает предыдущее назначение и открывает новое в одну дату.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transfer'
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assignment'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/employees/{id}/termination:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    post:
+      tags:
+      - Назначения
+      operationId: terminate
+      summary: Оформить увольнение
+      description: Доступ кадровику. Последний рабочий день входит в период назначения.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Termination'
+      responses:
+        '204':
+          description: Операция выполнена.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/employees/{id}/documents/{kind}:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    - $ref: '#/components/parameters/kind'
+    get:
+      tags:
+      - Документы
+      operationId: getDocument
+      summary: Получить документ
+      description: Доступ кадровику или владельцу карточки.
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+    put:
+      tags:
+      - Документы
+      operationId: saveDocument
+      summary: Сохранить документ
+      description: Доступ кадровику. Для паспорта обязательны series, issuedBy и issuedOn. Дата выдачи не позднее
+        сегодняшней.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Document'
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+    delete:
+      tags:
+      - Документы
+      operationId: deleteDocument
+      summary: Удалить документ
+      description: Доступ кадровику.
+      responses:
+        '204':
+          description: Операция выполнена.
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/directories/{dir}:
+    parameters:
+    - $ref: '#/components/parameters/dir'
+    get:
+      tags:
+      - Справочники
+      operationId: getDirectory
+      summary: Получить справочник
+      description: Доступ после входа.
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DirectoryEntry'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags:
+      - Справочники
+      operationId: createEntry
+      summary: Добавить запись справочника
+      description: Доступ кадровику.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectoryEntry'
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectoryEntry'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/directories/{dir}/{code}:
+    parameters:
+    - $ref: '#/components/parameters/dir'
+    - $ref: '#/components/parameters/code'
+    patch:
+      tags:
+      - Справочники
+      operationId: renameEntry
+      summary: Переименовать запись
+      description: Доступ кадровику. Если передан code, он должен совпадать с кодом в URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameEntry'
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectoryEntry'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+    delete:
+      tags:
+      - Справочники
+      operationId: deleteEntry
+      summary: Удалить запись справочника
+      description: Доступ кадровику.
+      responses:
+        '204':
+          description: Операция выполнена.
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/statistics/headcount:
+    get:
+      tags:
+      - Статистика
+      operationId: headcount
+      summary: Получить численность по отделам на дату
+      description: Доступ кадровику.
+      parameters:
+      - $ref: '#/components/parameters/as_of'
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Headcount'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/admin/users:
+    get:
+      tags:
+      - Администрирование
+      operationId: listUsers
+      summary: Найти учётные записи
+      description: Доступ администратору.
+      parameters:
+      - $ref: '#/components/parameters/accountSearch'
+      - $ref: '#/components/parameters/role'
+      - $ref: '#/components/parameters/status'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/page_size'
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/admin/users/{id}/role:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    patch:
+      tags:
+      - Администрирование
+      operationId: changeRole
+      summary: Изменить роль
+      description: Доступ администратору.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetRole'
+      responses:
+        '204':
+          description: Операция выполнена.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/admin/users/{id}/status:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    patch:
+      tags:
+      - Администрирование
+      operationId: changeStatus
+      summary: Изменить статус аккаунта
+      description: Доступ администратору.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetStatus'
+      responses:
+        '204':
+          description: Операция выполнена.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/admin/invitations:
+    get:
+      tags:
+      - Администрирование
+      operationId: listInvitations
+      summary: Посмотреть выданные приглашения
+      description: Доступ администратору.
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Invitation'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '503':
+          $ref: '#/components/responses/Error503'
+    post:
+      tags:
+      - Администрирование
+      operationId: invite
+      summary: Выдать или перевыпустить приглашение
+      description: Доступ администратору. Передайте возвращённый код сотруднику. При перевыпуске прежний код
+        теряет силу.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewInvitation'
+      responses:
+        '201':
+          description: Запись создана.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedInvitation'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/admin/invitations/{id}:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    delete:
+      tags:
+      - Администрирование
+      operationId: revokeInvite
+      summary: Отозвать приглашение
+      description: Доступ администратору.
+      responses:
+        '204':
+          description: Операция выполнена.
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/admin/statistics/users:
+    get:
+      tags:
+      - Статистика
+      operationId: userStatistics
+      summary: Получить статистику пользователей
+      description: Доступ администратору.
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserStatistics'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/admin/roles:
+    get:
+      tags:
+      - Администрирование
+      operationId: roles
+      summary: Получить доступные роли
+      description: Доступ администратору.
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Role'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/admin/user-statuses:
+    get:
+      tags:
+      - Администрирование
+      operationId: statuses
+      summary: Получить статусы аккаунтов
+      description: Доступ администратору.
+      responses:
+        '200':
+          description: Запрос выполнен.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountStatus'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '503':
+          $ref: '#/components/responses/Error503'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: hris_session
+      description: Выполните POST /api/v1/auth/login через Try it out или войдите в веб-интерфейсе на том же
+        адресе. Браузер автоматически отправляет HttpOnly cookie hris_session. Сессия действует один час.
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      description: Идентификатор записи указанного ресурса.
+    dir:
+      name: dir
+      in: path
+      required: true
+      schema:
+        type: string
+        enum:
+        - departments
+        - positions
+        - grades
+      description: Справочник.
+    kind:
+      name: kind
+      in: path
+      required: true
+      schema:
+        type: string
+        enum:
+        - passport
+        - snils
+        - medical-policy
+      description: Вид документа.
+    code:
+      name: code
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Код записи справочника.
+    page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 10000000
+        default: 1
+      description: Номер страницы.
+    page_size:
+      name: page_size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      description: Число записей на странице.
+    department_code:
+      name: department_code
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Код подразделения.
+    position_code:
+      name: position_code
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Код должности.
+    grade_code:
+      name: grade_code
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Код грейда.
+    employment_status:
+      name: employment_status
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - active
+        - former
+        - unassigned
+      description: Кадровый статус.
+    sort:
+      name: sort
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - last_name
+        - department
+        - position
+        - assignment_start
+        - id
+        default: last_name
+      description: Поле сортировки.
+    order:
+      name: order
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - asc
+        - desc
+        default: asc
+      description: Направление сортировки.
+    as_of:
+      name: as_of
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date
+      description: Дата отчёта, по умолчанию сегодня по UTC.
+    role:
+      name: role
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Role'
+      description: Роль аккаунта.
+    status:
+      name: status
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/AccountStatus'
+      description: Статус аккаунта.
+    employeeSearch:
+      name: q
+      in: query
+      schema:
+        type: string
+      description: Поиск подстроки в ФИО.
+    accountSearch:
+      name: q
+      in: query
+      schema:
+        type: string
+      description: Поиск подстроки в email.
+  responses:
+    Error400:
+      description: Некорректный JSON или неизвестное поле.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error401:
+      description: Требуется вход или корректная действующая сессия.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error403:
+      description: Недостаточно прав.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error404:
+      description: Запись не найдена.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error409:
+      description: Конфликт с текущим состоянием записи.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error422:
+      description: Некорректное значение параметра или поля.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error503:
+      description: Сервис временно недоступен.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Role:
+      type: string
+      enum:
+      - employee
+      - hr
+      - admin
+    AccountStatus:
+      type: string
+      enum:
+      - active
+      - blocked
+    User:
+      type: object
+      required:
+      - id
+      - employeeId
+      - email
+      - role
+      - status
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        employeeId:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 0 для аккаунта без кадровой карточки.
+        email:
+          type: string
+          format: email
+          example: employee@example.org
+        role:
+          $ref: '#/components/schemas/Role'
+        status:
+          $ref: '#/components/schemas/AccountStatus'
+    Login:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: employee@example.org
+        password:
+          type: string
+          format: password
+          writeOnly: true
+      additionalProperties: false
+    Register:
+      type: object
+      required:
+      - token
+      - password
+      properties:
+        token:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          description: От 10 до 72 байт в UTF-8.
+      additionalProperties: false
+    ChangePassword:
+      type: object
+      required:
+      - currentPassword
+      - newPassword
+      properties:
+        currentPassword:
+          type: string
+          format: password
+          writeOnly: true
+        newPassword:
+          type: string
+          format: password
+          writeOnly: true
+          description: От 10 до 72 байт в UTF-8.
+      additionalProperties: false
+    Author:
+      type: object
+      required:
+      - fullName
+      - group
+      - institution
+      - contact
+      - experience
+      - startDate
+      - endDate
+      properties:
+        fullName:
+          type: string
+        group:
+          type: string
+        institution:
+          type: string
+        contact:
+          type: string
+        experience:
+          type: string
+        startDate:
+          type: string
+        endDate:
+          type: string
+    NewAssignment:
+      type: object
+      required:
+      - departmentCode
+      - positionCode
+      - gradeCode
+      - salary
+      - startDate
+      properties:
+        departmentCode:
+          type: string
+        positionCode:
+          type: string
+        gradeCode:
+          type: string
+        salary:
+          type: string
+          pattern: ^[0-9]{1,13}(\.[0-9]{1,2})?$
+          example: '120000.00'
+        startDate:
+          type: string
+          format: date
+      additionalProperties: false
+    Assignment:
+      type: object
+      required:
+      - id
+      - employeeId
+      - departmentCode
+      - positionCode
+      - gradeCode
+      - salary
+      - startDate
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        employeeId:
+          type: integer
+          format: int64
+          minimum: 1
+        departmentCode:
+          type: string
+        positionCode:
+          type: string
+        gradeCode:
+          type: string
+        salary:
+          type: string
+          pattern: ^[0-9]{1,13}(\.[0-9]{1,2})?$
+          example: '120000.00'
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          description: Исключающая верхняя граница периода.
+    Employee:
+      type: object
+      required:
+      - id
+      - firstName
+      - lastName
+      - middleName
+      - birthDate
+      - sex
+      - phone
+      - about
+      - currentAssignment
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        firstName:
+          type: string
+        lastName:
+          type: string
+        middleName:
+          type: string
+        birthDate:
+          type: string
+          format: date
+          nullable: true
+        sex:
+          type: string
+          enum:
+          - Мужской
+          - Женский
+          - ''
+        phone:
+          type: string
+          example: +7 (912) 345-67-89
+          description: Российский номер с +7 или 8. Пустая строка очищает телефон.
+        about:
+          type: string
+        currentAssignment:
+          oneOf:
+          - $ref: '#/components/schemas/Assignment'
+          - type: object
+            nullable: true
+            enum:
+            - null
+    NewEmployee:
+      type: object
+      required:
+      - firstName
+      - lastName
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        middleName:
+          type: string
+        birthDate:
+          type: string
+          format: date
+          nullable: true
+        sex:
+          type: string
+          enum:
+          - Мужской
+          - Женский
+          - ''
+        phone:
+          type: string
+          example: +7 (912) 345-67-89
+          description: Российский номер с +7 или 8. Пустая строка очищает телефон.
+        about:
+          type: string
+        initialAssignment:
+          $ref: '#/components/schemas/NewAssignment'
+      additionalProperties: false
+    EmployeeChanges:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        middleName:
+          type: string
+        birthDate:
+          type: string
+          format: date
+          nullable: true
+        sex:
+          type: string
+          enum:
+          - Мужской
+          - Женский
+          - ''
+        phone:
+          type: string
+          example: +7 (912) 345-67-89
+          description: Российский номер с +7 или 8. Пустая строка очищает телефон.
+        about:
+          type: string
+      additionalProperties: false
+    Transfer:
+      type: object
+      required:
+      - previousAssignmentId
+      - effectiveDate
+      - departmentCode
+      - positionCode
+      - gradeCode
+      - salary
+      properties:
+        previousAssignmentId:
+          type: integer
+          format: int64
+          minimum: 1
+        effectiveDate:
+          type: string
+          format: date
+        departmentCode:
+          type: string
+        positionCode:
+          type: string
+        gradeCode:
+          type: string
+        salary:
+          type: string
+          pattern: ^[0-9]{1,13}(\.[0-9]{1,2})?$
+          example: '120000.00'
+      additionalProperties: false
+    Termination:
+      type: object
+      required:
+      - assignmentId
+      - lastWorkingDay
+      properties:
+        assignmentId:
+          type: integer
+          format: int64
+          minimum: 1
+        lastWorkingDay:
+          type: string
+          format: date
+      additionalProperties: false
+    Document:
+      type: object
+      required:
+      - number
+      properties:
+        number:
+          type: string
+        series:
+          type: string
+        issuedBy:
+          type: string
+        issuedOn:
+          type: string
+          format: date
+      additionalProperties: false
+    DirectoryEntry:
+      type: object
+      required:
+      - code
+      - name
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+      additionalProperties: false
+    RenameEntry:
+      type: object
+      required:
+      - name
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+      additionalProperties: false
+    DepartmentCount:
+      type: object
+      required:
+      - code
+      - count
+      properties:
+        code:
+          type: string
+        count:
+          type: integer
+          minimum: 0
+    Headcount:
+      type: object
+      required:
+      - asOf
+      - total
+      - departments
+      properties:
+        asOf:
+          type: string
+          format: date
+        total:
+          type: integer
+          minimum: 0
+        departments:
+          type: array
+          items:
+            $ref: '#/components/schemas/DepartmentCount'
+    UserStatistics:
+      type: object
+      required:
+      - total
+      - active
+      - blocked
+      - employee
+      - hr
+      - admin
+      - measuredRegistrations
+      - averageRegistrationWaitSeconds
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        active:
+          type: integer
+          minimum: 0
+        blocked:
+          type: integer
+          minimum: 0
+        employee:
+          type: integer
+          minimum: 0
+        hr:
+          type: integer
+          minimum: 0
+        admin:
+          type: integer
+          minimum: 0
+        measuredRegistrations:
+          type: integer
+          minimum: 0
+        averageRegistrationWaitSeconds:
+          type: number
+          nullable: true
+          description: От выдачи последнего приглашения до регистрации. null, пока нет измерений.
+    NewInvitation:
+      type: object
+      required:
+      - employeeId
+      - email
+      properties:
+        employeeId:
+          type: integer
+          format: int64
+          minimum: 1
+        email:
+          type: string
+          format: email
+          example: employee@example.org
+      additionalProperties: false
+    Invitation:
+      type: object
+      required:
+      - id
+      - employeeId
+      - email
+      - expiresAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        employeeId:
+          type: integer
+          format: int64
+          minimum: 1
+        email:
+          type: string
+          format: email
+          example: employee@example.org
+        expiresAt:
+          type: string
+          description: Дата и время окончания действия с часовым поясом.
+    IssuedInvitation:
+      type: object
+      required:
+      - id
+      - token
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        token:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+    SetRole:
+      type: object
+      required:
+      - roleCode
+      properties:
+        roleCode:
+          $ref: '#/components/schemas/Role'
+      additionalProperties: false
+    SetStatus:
+      type: object
+      required:
+      - statusCode
+      properties:
+        statusCode:
+          $ref: '#/components/schemas/AccountStatus'
+      additionalProperties: false
+    EmployeePage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Employee'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+    UserPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - status
+          - message
+          properties:
+            status:
+              type: integer
+            message:
+              type: string

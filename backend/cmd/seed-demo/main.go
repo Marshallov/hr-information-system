@@ -45,7 +45,8 @@ func run(args []string) error {
 	}
 	cfg := config.MustLoad()
 	host, _, err := net.SplitHostPort(cfg.PsqlDB.Address)
-	if err != nil || (host != "localhost" && !net.ParseIP(host).IsLoopback()) {
+	composeDB := os.Getenv("HRIS_COMPOSE") == "true" && cfg.PsqlDB.Address == "postgres:5432"
+	if err != nil || (host != "localhost" && !net.ParseIP(host).IsLoopback() && !composeDB) {
 		return errors.New("команда предназначена для локальной PostgreSQL")
 	}
 
@@ -107,7 +108,7 @@ func create(ctx context.Context, tx pgx.Tx) (string, error) {
 		return "", err
 	}
 	if exists {
-		return "Набор уже загружен. Для пересоздания выполните make demo-delete, затем make demo-create.", nil
+		return "Набор уже загружен. Для пересоздания выполните seed-demo delete, затем seed-demo create.", nil
 	}
 
 	password := os.Getenv("DEMO_PASSWORD")

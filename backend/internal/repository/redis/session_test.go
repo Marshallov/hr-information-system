@@ -3,19 +3,23 @@ package redis
 import (
 	"context"
 	"errors"
+	"testing"
+
 	driver "github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
+
 	"hr-information-system/internal/domain"
-	"testing"
 )
 
 // Intercept the command before the client opens a network connection.
 type commandHook func(driver.Cmder) error
 
 func (h commandHook) DialHook(next driver.DialHook) driver.DialHook { return next }
+
 func (h commandHook) ProcessPipelineHook(next driver.ProcessPipelineHook) driver.ProcessPipelineHook {
 	return next
 }
+
 func (h commandHook) ProcessHook(driver.ProcessHook) driver.ProcessHook {
 	return func(_ context.Context, cmd driver.Cmder) error { return h(cmd) }
 }
@@ -42,6 +46,7 @@ func TestSessionCommands(t *testing.T) {
 		})
 	}
 }
+
 func TestLookup(t *testing.T) {
 	offline := errors.New("redis unavailable")
 	for _, tc := range []struct {

@@ -118,8 +118,13 @@ func page(r *http.Request) (int, int, error) {
 
 func NewRouter(auth Authentication, personnel PersonnelService, admin Administration, health Readiness, log *zap.Logger, secure bool, author config.Author) http.Handler {
 	a := &API{auth: auth, personnel: personnel, admin: admin, health: health, log: log, secure: secure}
+	return http.NewCrossOriginProtection().Handler(a.routes(author))
+}
+
+func (a *API) routes(author config.Author) chi.Router {
 	r := chi.NewRouter()
 	r.Use(a.logging, chiMW.Recoverer)
+	mountSwagger(r)
 
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "../frontend/public/index.html") })
 	for _, file := range []string{"app.js", "ui.js", "hr.js", "admin.js", "style.css"} {
@@ -191,5 +196,5 @@ func NewRouter(auth Authentication, personnel PersonnelService, admin Administra
 	})
 
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) { a.fail(w, domain.Missing) })
-	return http.NewCrossOriginProtection().Handler(r)
+	return r
 }

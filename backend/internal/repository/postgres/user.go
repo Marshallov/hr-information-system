@@ -30,10 +30,19 @@ func (s *Store) Bootstrap(c context.Context, email, hash, role string) error {
 }
 
 func (s *Store) Invite(c context.Context, id int64, email, digest string) (int64, error) {
+	const query = `
+		INSERT INTO invitations (employee_id, email, token_hash, expires_at)
+		SELECT $1, $2, $3, now() + interval '24 hours'
+		WHERE NOT EXISTS (SELECT 1 FROM users WHERE employee_id = $1 OR email = $2)
+		ON CONFLICT (employee_id) DO UPDATE SET
+			email = excluded.email,
+			token_hash = excluded.token_hash,
+			issued_at = excluded.issued_at,
+			expires_at = excluded.expires_at
+		RETURNING id`
+
 	var key int64
-	err := s.QueryRow(c, `INSERT INTO invitations(employee_id,email,token_hash,expires_at)
- SELECT $1,$2,$3,now()+interval '24 hours' WHERE NOT EXISTS(SELECT 1 FROM users WHERE employee_id=$1 OR email=$2)
- ON CONFLICT(employee_id) DO UPDATE SET email=excluded.email,token_hash=excluded.token_hash,issued_at=excluded.issued_at,expires_at=excluded.expires_at RETURNING id`, id, email, digest).Scan(&key)
+	err := s.QueryRow(c, query, id, email, digest).Scan(&key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = domain.Explain(domain.Conflict, "Для этой карточки или почты уже существует учётная запись.")
 	}
@@ -42,9 +51,16 @@ func (s *Store) Invite(c context.Context, id int64, email, digest string) (int64
 
 // Погашение приглашения и создание аккаунта выполняются одним запросом.
 func (s *Store) Register(c context.Context, digest, hash string) error {
-	tag, err := s.Exec(c, `WITH claim AS (DELETE FROM invitations WHERE token_hash=$1 AND expires_at>now() RETURNING employee_id,email,issued_at)
- INSERT INTO users(employee_id,email,password_hash,role,registration_wait)
- SELECT employee_id,email,$2,'employee',now()-issued_at FROM claim`, digest, hash)
+	const query = `
+		WITH claim AS (
+			DELETE FROM invitations
+			WHERE token_hash=$1 AND expires_at>now()
+			RETURNING employee_id, email, issued_at
+		)
+		INSERT INTO users (employee_id, email, password_hash, role, registration_wait)
+		SELECT employee_id, email, $2, 'employee', now() - issued_at FROM claim`
+
+	tag, err := s.Exec(c, query, digest, hash)
 	if err == nil && tag.RowsAffected() == 0 {
 		return domain.InvalidInvitation
 	}
@@ -64,7 +80,13 @@ func (s *Store) RevokeInvite(c context.Context, id int64) error {
 }
 
 func (s *Store) Accounts(c context.Context, q, role, status string, limit, offset int) ([]domain.User, int, error) {
-	rows, err := s.Query(c, `SELECT `+accountFields+` FROM users WHERE strpos(email,lower($1))>0 AND ($2='' OR role=$2) AND ($3='' OR status=$3) ORDER BY id LIMIT $4 OFFSET $5`, q, role, status, limit, offset)
+	const filter = ` FROM users
+		WHERE strpos(email,lower($1)) > 0
+		  AND ($2 = '' OR role = $2)
+		  AND ($3 = '' OR status = $3)`
+
+	rows, err := s.Query(c, "SELECT "+accountFields+filter+" ORDER BY id LIMIT $4 OFFSET $5",
+		q, role, status, limit, offset)
 	if err != nil {
 		return nil, 0, classify(err)
 	}
@@ -78,7 +100,7 @@ func (s *Store) Accounts(c context.Context, q, role, status string, limit, offse
 	}
 
 	var total int
-	err = s.QueryRow(c, "SELECT count(*) FROM users WHERE strpos(email,lower($1))>0 AND ($2='' OR role=$2) AND ($3='' OR status=$3)", q, role, status).Scan(&total)
+	err = s.QueryRow(c, "SELECT count(*)"+filter, q, role, status).Scan(&total)
 	return items, total, classify(err)
 }
 

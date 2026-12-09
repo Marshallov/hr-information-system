@@ -3,3 +3,4 @@
 node_modules/
 frontend/dist/
 .hallmark
+.DS_Store

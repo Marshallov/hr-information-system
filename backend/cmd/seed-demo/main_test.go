@@ -1,13 +1,15 @@
 package main
 
 import (
+	"testing"
+
 	"github.com/pashagolub/pgxmock/v4"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
-	"testing"
 )
 
 func TestRejectUnknownAction(t *testing.T) { require.Error(t, run([]string{"other"})) }
+
 func TestCreateDemo(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -41,6 +43,7 @@ func TestCreateDemo(t *testing.T) {
 		})
 	}
 }
+
 func TestResetDemoPasswords(t *testing.T) {
 	t.Setenv("DEMO_PASSWORD", "long-secret")
 	hash, err := hashPassword("long-secret")

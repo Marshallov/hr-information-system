@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!backend/
+!backend/**
+!frontend/
+!frontend/public/
+!frontend/public/**
+**/.env
+**/.env.*
+**/.DS_Store
+**/*_test.go

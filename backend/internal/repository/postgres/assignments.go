@@ -11,8 +11,13 @@ import (
 const assignmentFields = "id,employee_id,department_code,position_code,grade_code,salary::text,start_date::text,end_date::text"
 
 func insertAssignment(c context.Context, tx pgx.Tx, id int64, v domain.Assignment) (int64, error) {
+	const query = `
+		INSERT INTO assignments (employee_id, department_code, position_code, grade_code, salary, start_date)
+		VALUES ($1, $2, $3, $4, $5::text::numeric, $6::text::date)
+		RETURNING id`
+
 	var key int64
-	err := tx.QueryRow(c, `INSERT INTO assignments(employee_id,department_code,position_code,grade_code,salary,start_date) VALUES($1,$2,$3,$4,$5::text::numeric,$6::text::date) RETURNING id`, id, v.Department, v.Position, v.Grade, v.Salary, v.Start).Scan(&key)
+	err := tx.QueryRow(c, query, id, v.Department, v.Position, v.Grade, v.Salary, v.Start).Scan(&key)
 	return key, classify(err)
 }
 
@@ -36,7 +41,9 @@ func (s *Store) Assign(c context.Context, id, previous int64, v domain.Assignmen
 			return err
 		}
 		if previous != 0 {
-			tag, err := tx.Exec(c, "UPDATE assignments SET end_date=$3::text::date WHERE employee_id=$1 AND id=$2 AND end_date IS NULL AND start_date<$3::text::date", id, previous, v.Start)
+			tag, err := tx.Exec(c, `UPDATE assignments SET end_date=$3::text::date
+				WHERE employee_id=$1 AND id=$2
+				  AND end_date IS NULL AND start_date<$3::text::date`, id, previous, v.Start)
 			if err != nil {
 				return err
 			}
@@ -46,7 +53,10 @@ func (s *Store) Assign(c context.Context, id, previous int64, v domain.Assignmen
 		}
 
 		var overlaps bool
-		if err := tx.QueryRow(c, "SELECT EXISTS(SELECT 1 FROM assignments WHERE employee_id=$1 AND (end_date IS NULL OR end_date>$2::text::date))", id, v.Start).Scan(&overlaps); err != nil {
+		if err := tx.QueryRow(c, `SELECT EXISTS (
+			SELECT 1 FROM assignments
+			WHERE employee_id=$1 AND (end_date IS NULL OR end_date>$2::text::date)
+		)`, id, v.Start).Scan(&overlaps); err != nil {
 			return err
 		}
 		if overlaps {
@@ -67,7 +77,9 @@ func (s *Store) Terminate(c context.Context, id, assignment int64, last string) 
 			return err
 		}
 
-		tag, err := tx.Exec(c, "UPDATE assignments SET end_date=$3::text::date+1 WHERE employee_id=$1 AND id=$2 AND end_date IS NULL AND start_date<=$3::text::date", id, assignment, last)
+		tag, err := tx.Exec(c, `UPDATE assignments SET end_date=$3::text::date+1
+			WHERE employee_id=$1 AND id=$2
+			  AND end_date IS NULL AND start_date<=$3::text::date`, id, assignment, last)
 		if err == nil && tag.RowsAffected() == 0 {
 			return domain.Explain(domain.Conflict, "Обновите карточку и проверьте последний рабочий день. Он должен быть не раньше начала действующего назначения.")
 		}

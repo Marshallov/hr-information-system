@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 	"golang.org/x/crypto/bcrypt"
+
 	"hr-information-system/internal/domain"
 )
 
@@ -69,6 +70,7 @@ func TestSessionLifecycle(t *testing.T) {
 	sessions.EXPECT().Remove(ctx, stored)
 	require.NoError(t, s.Logout(ctx, token))
 }
+
 func TestAdministration(t *testing.T) {
 	ctx := t.Context()
 	repo := NewMockAdminRepository(gomock.NewController(t))
@@ -110,6 +112,7 @@ func TestAdministration(t *testing.T) {
 type probe func(context.Context) error
 
 func (p probe) Ready(ctx context.Context) error { return p(ctx) }
+
 func TestReadiness(t *testing.T) {
 	offline := errors.New("offline")
 	ok := probe(func(context.Context) error { return nil })

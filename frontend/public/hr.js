@@ -21,6 +21,7 @@ const fullName = (c) =>
 const dirKeys = Object.keys(dirs);
 const directory = (key) => api("/directories/" + key);
 const dirOptions = (items) => items.map((v) => [v.code, v.name]);
+
 async function dictionaries() {
   return Object.fromEntries(
     await Promise.all(dirKeys.map(async (k) => [k, await directory(k)])),
@@ -28,6 +29,7 @@ async function dictionaries() {
 }
 const departmentName = (items, code) =>
   items.find((v) => v.code === code)?.name ?? code ?? "—";
+
 function cardFields(c = {}, personal = false) {
   const general = [
     field("lastName", "Фамилия", { value: c.lastName, required: true }),
@@ -56,10 +58,12 @@ function cardFields(c = {}, personal = false) {
     field("about", "О сотруднике", { type: "textarea", value: c.about }),
   ];
 }
+
 function cleanedCard(v) {
   if (!v.birthDate) delete v.birthDate;
   return v;
 }
+
 export async function employees(params, go) {
   const [result, dict] = await Promise.all([
     api("/employees?" + params),
@@ -156,6 +160,7 @@ const docNames = {
   snils: "СНИЛС",
   "medical-policy": "Полис ОМС",
 };
+
 async function openDocument(path, kind, hr) {
   const url = path + "/documents/" + kind;
   let doc;
@@ -215,6 +220,7 @@ async function openDocument(path, kind, hr) {
   modal(docNames[kind], ...nodes);
 }
 import { modal } from "./ui.js";
+
 export async function card(id, user, go) {
   const path = "/employees/" + id;
   const [c, history, dict] = await Promise.all([
@@ -340,6 +346,7 @@ export async function card(id, user, go) {
     ),
   ];
 }
+
 export async function directories() {
   const dict = await dictionaries();
   return [
@@ -394,6 +401,7 @@ export async function directories() {
     }),
   ];
 }
+
 export async function headcount(params, go) {
   const date = params.get("as_of") || today();
   const [data, departments] = await Promise.all([
