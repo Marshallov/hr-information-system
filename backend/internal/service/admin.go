@@ -25,7 +25,10 @@ func (a *Admin) Invite(ctx context.Context, actor domain.User, id int64, email s
 	}
 
 	key, err := a.accounts.Invite(ctx, id, email, digest(inviteToken))
-	return key, inviteToken, err
+	if err != nil {
+		return 0, "", err
+	}
+	return key, inviteToken, nil
 }
 
 func (s *Admin) Accounts(ctx context.Context, actor domain.User, q, role, status string, limit, offset int) ([]domain.User, int, error) {

@@ -19,7 +19,7 @@ import (
 	"hr-information-system/internal/repository/postgres"
 	"hr-information-system/internal/repository/redis"
 	"hr-information-system/internal/service"
-	"hr-information-system/schema"
+	"hr-information-system/migrations"
 )
 
 func main() {
@@ -38,17 +38,22 @@ func run(cfg *config.Config, logger *zap.Logger) error {
 	defer stop()
 
 	startup, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
 
 	db, err := postgres.Open(startup, cfg.DBConnString())
+	cancel()
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	if err := schema.Ensure(startup, db.Pool); err != nil {
+	migrationCtx, finishMigration := context.WithTimeout(ctx, 5*time.Minute)
+	err = migrations.Apply(migrationCtx, db.Pool)
+	finishMigration()
+	if err != nil {
 		return fmt.Errorf("подготовка схемы PostgreSQL: %w", err)
 	}
 
+	startup, cancel = context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
 	sessions := redis.New(cfg.RedisDB.Address)
 	defer sessions.Close()
 	if err = sessions.Ping(startup).Err(); err != nil {

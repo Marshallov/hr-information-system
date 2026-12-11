@@ -17,12 +17,30 @@ func canReadCard(actor domain.User, id int64) bool {
 	return actor.Role == domain.RoleHR || (id > 0 && actor.EmployeeID == id)
 }
 
-func validDate(s string) bool {
+const earliestPersonnelDate = "2010-01-01"
+
+func dateInRange(s, earliest string, latest time.Time) bool {
 	_, err := time.Parse(time.DateOnly, s)
-	return err == nil
+	return err == nil && s >= earliest && s <= latest.UTC().Format(time.DateOnly)
 }
 
-func pastOrToday(s string) bool { return validDate(s) && s <= time.Now().UTC().Format(time.DateOnly) }
+func pastOrToday(s string) bool { return dateInRange(s, earliestPersonnelDate, time.Now()) }
+
+// Clamp February 29 to the last day of February in the target year.
+func yearsBefore(day time.Time, years int) time.Time {
+	day = day.UTC()
+	year := day.Year() - years
+	last := time.Date(year, day.Month()+1, 0, 0, 0, 0, 0, time.UTC)
+	return time.Date(year, day.Month(), min(day.Day(), last.Day()), 0, 0, 0, 0, time.UTC)
+}
+
+func validateBirthDate(value *string, now time.Time) error {
+	oldest := yearsBefore(now, 101).AddDate(0, 0, 1)
+	if value != nil && !dateInRange(*value, oldest.Format(time.DateOnly), yearsBefore(now, 16)) {
+		return domain.Explain(domain.Invalid, "Возраст сотрудника должен быть от 16 до 100 полных лет.")
+	}
+	return nil
+}
 
 // Accept a Russian national number with an international or domestic prefix.
 var russianPhone = regexp.MustCompile(`^(\+7|8)[ -]?(\([2-589][0-9]{2}\)|[2-589][0-9]{2})[ -]?[0-9]{3}[ -]?[0-9]{2}[ -]?[0-9]{2}$`)
@@ -60,17 +78,14 @@ func validateCard(v domain.Changes, create bool) error {
 		digits := phoneSeparators.Replace(*v.Phone)
 		*v.Phone = "+7" + digits[len(digits)-10:]
 	}
-	if v.BirthDate != nil && !pastOrToday(*v.BirthDate) {
-		return domain.Explain(domain.Invalid, "Введите дату рождения в формате ГГГГ-ММ-ДД, не позднее сегодняшней даты.")
-	}
-	return nil
+	return validateBirthDate(v.BirthDate, time.Now())
 }
 
 var amount = regexp.MustCompile(`^[0-9]{1,13}(\.[0-9]{1,2})?$`)
 
 func validateAssignment(v domain.Assignment) error {
 	if !pastOrToday(v.Start) {
-		return domain.Explain(domain.Invalid, "Дата начала назначения должна быть корректной и не позднее сегодняшней даты.")
+		return domain.Explain(domain.Invalid, "Дата начала назначения должна быть корректной и с 01.01.2010 по сегодняшний день включительно.")
 	}
 	if !amount.MatchString(v.Salary) {
 		return domain.Explain(domain.Invalid, "Введите неотрицательный оклад: до 13 цифр до точки и до двух после.")
@@ -179,8 +194,12 @@ func (s *Personnel) Terminate(ctx context.Context, actor domain.User, id, assign
 	if actor.Role != domain.RoleHR {
 		return domain.Forbidden
 	}
-	if assignment <= 0 || !pastOrToday(last) {
+	if assignment <= 0 {
 		return domain.Invalid
+	}
+	today := time.Now().UTC()
+	if !dateInRange(last, today.Format(time.DateOnly), today.AddDate(0, 0, 14)) {
+		return domain.Explain(domain.Invalid, "Последний рабочий день должен быть в пределах 14 календарных дней с даты оформления увольнения, включая обе границы.")
 	}
 	return s.records.Terminate(ctx, id, assignment, last)
 }
@@ -192,8 +211,8 @@ func (s *Personnel) Headcount(ctx context.Context, actor domain.User, date strin
 	if date == "" {
 		date = time.Now().UTC().Format(time.DateOnly)
 	}
-	if !validDate(date) {
-		return domain.Headcount{}, domain.Invalid
+	if !dateInRange(date, earliestPersonnelDate, time.Now().UTC().AddDate(2, 0, 0)) {
+		return domain.Headcount{}, domain.Explain(domain.Invalid, "Выберите дату с 01.01.2010 и не более чем на два года вперёд.")
 	}
 	counts, err := s.records.Stats(ctx, date)
 	if err != nil {

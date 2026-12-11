@@ -20,6 +20,7 @@ export const dirs = {
   positions: "Должности",
   grades: "Грейды",
 };
+export const earliestDate = "2010-01-01";
 export const today = () => new Date().toISOString().slice(0, 10);
 export const fmtDate = (v) =>
   v ? v.slice(0, 10).split("-").reverse().join(".") : "—";
@@ -128,6 +129,14 @@ export function field(name, title, options = {}) {
     "readOnly",
   ])
     if (prop in options) input[prop] = options[prop];
+  if (type === "date") {
+    if (!input.min) input.min = earliestDate;
+    if (!input.max) {
+      const limit = new Date();
+      limit.setUTCFullYear(limit.getUTCFullYear() + 2);
+      input.max = limit.toISOString().slice(0, 10);
+    }
+  }
   return el("label", "", title, input);
 }
 

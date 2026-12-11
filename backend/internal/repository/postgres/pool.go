@@ -41,6 +41,14 @@ func classify(err error) error {
 
 	var p *pgconn.PgError
 	if errors.As(err, &p) {
+		switch p.ConstraintName {
+		case "hris_document_date":
+			return domain.Explain(domain.Invalid, "Проверьте дату рождения в карточке и дату выдачи. Документ можно выдать со дня рождения по сегодняшний день, паспорт — с 14 лет.")
+		case "hris_birth_document_date":
+			return domain.Explain(domain.Invalid, "Дата рождения противоречит дате выдачи сохранённого документа.")
+		case "hris_employee_age":
+			return domain.Explain(domain.Invalid, "Возраст сотрудника должен быть от 16 до 100 полных лет.")
+		}
 		switch p.Code {
 		case "23503", "23505", "40001":
 			return domain.Conflict

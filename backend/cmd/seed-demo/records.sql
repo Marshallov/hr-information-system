@@ -56,9 +56,9 @@ BEGIN
  (former,'LAB-OPS','LAB-LEAD','LAB-SR',135000,'2023-06-01','2025-05-16');
 
  INSERT INTO documents(employee_id,kind,series,number,issued_by,issued_on) VALUES
- (employee,'passport','LAB','LAB-P001','Учебный отдел','2020-01-15'),
- (employee,'snils','','LAB-S001','','2020-01-16'),
- (employee,'medical-policy','','LAB-M001','','2021-04-12');
+ (employee,'passport','LAB','LAB-P001','Учебный отдел','2010-10-15'),
+ (employee,'snils','','LAB-S001','','2010-10-16'),
+ (employee,'medical-policy','','LAB-M001','','2010-11-12');
  INSERT INTO invitations(employee_id,email,token_hash,expires_at) VALUES
  (candidate,'invite@lab.example.test',current_setting('demo.token_hash'),now()+interval '24 hours');
 

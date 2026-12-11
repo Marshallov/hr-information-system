@@ -4,7 +4,7 @@ import (
 	"embed"
 	"net/http"
 
-	"github.com/go-chi/chi"
+	"github.com/go-chi/chi/v5"
 	swaggerFiles "github.com/swaggo/files/v2"
 )
 

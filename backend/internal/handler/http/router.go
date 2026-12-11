@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/go-chi/chi"
-	chiMW "github.com/go-chi/chi/middleware"
+	"github.com/go-chi/chi/v5"
+	chiMW "github.com/go-chi/chi/v5/middleware"
 	"go.uber.org/zap"
 
 	"hr-information-system/internal/config"
@@ -35,10 +35,10 @@ func send(w http.ResponseWriter, status int, value any) error {
 	return json.NewEncoder(w).Encode(value)
 }
 
-func body(w http.ResponseWriter, r *http.Request, v any) error {
+func body[T any](w http.ResponseWriter, r *http.Request, v *T) error {
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536))
 	d.DisallowUnknownFields()
-	if e := d.Decode(v); e != nil {
+	if e := d.Decode(&v); e != nil || v == nil {
 		return domain.BadRequest
 	}
 	if d.Decode(new(any)) != io.EOF {
@@ -144,6 +144,7 @@ func (a *API) routes(author config.Author) chi.Router {
 	}))
 
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(requestDeadline)
 		r.Post("/auth/register", a.wrap(a.register))
 		r.Post("/auth/login", a.wrap(a.login))
 

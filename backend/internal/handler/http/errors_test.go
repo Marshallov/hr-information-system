@@ -67,7 +67,7 @@ func TestLoginFailureDoesNotIssueCookie(t *testing.T) {
 
 func TestRejectInvalidRegistrationBody(t *testing.T) {
 	for _, tc := range []struct{ name, body string }{
-		{"empty", ""}, {"truncated", `{"token":`}, {"two objects", `{} {}`}, {"oversized", `{"token":"` + strings.Repeat("a", 65536) + `"}`},
+		{"empty", ""}, {"null object", "null"}, {"truncated", `{"token":`}, {"two objects", `{} {}`}, {"oversized", `{"token":"` + strings.Repeat("a", 65536) + `"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			router := NewRouter(NewMockAuthentication(gomock.NewController(t)), nil, nil, nil, zap.NewNop(), false, config.Author{})

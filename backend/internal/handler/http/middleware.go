@@ -5,14 +5,23 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/go-chi/chi"
-	mw "github.com/go-chi/chi/middleware"
+	"github.com/go-chi/chi/v5"
+	mw "github.com/go-chi/chi/v5/middleware"
 	"go.uber.org/zap"
 
 	"hr-information-system/internal/domain"
 )
 
 type accountKey struct{}
+
+// Bound database and Redis waits independently of HTTP socket timeouts.
+func requestDeadline(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
 
 func (a *API) logging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

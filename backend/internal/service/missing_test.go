@@ -51,7 +51,9 @@ func TestAuthFailurePaths(t *testing.T) {
 	}
 	repo.EXPECT().AccountByEmail(ctx, "active@b.test").Return(active, nil)
 	sessions.EXPECT().Save(ctx, gomock.Any(), active.ID, active.Version).Return(offline)
-	_, _, err = auth.Login(ctx, "active@b.test", "long password")
+	user, token, err := auth.Login(ctx, "active@b.test", "long password")
+	require.Empty(t, token)
+	require.Zero(t, user)
 	require.ErrorIs(t, err, offline)
 
 	sessions.EXPECT().Lookup(ctx, digest("token")).Return(int64(0), int64(0), offline)
@@ -65,7 +67,8 @@ func TestAuthFailurePaths(t *testing.T) {
 	inactive := domain.Account{User: domain.User{ID: 10, Status: domain.UserStatusBlocked}, Version: 2}
 	sessions.EXPECT().Lookup(ctx, digest("inactive")).Return(inactive.ID, inactive.Version, nil)
 	repo.EXPECT().AccountByID(ctx, inactive.ID).Return(inactive, nil)
-	_, err = auth.Current(ctx, "inactive")
+	user, err = auth.Current(ctx, "inactive")
+	require.Zero(t, user)
 	require.ErrorIs(t, err, domain.Unauthorized)
 	sessions.EXPECT().Lookup(ctx, digest("account-error")).Return(int64(11), int64(1), nil)
 	repo.EXPECT().AccountByID(ctx, int64(11)).Return(domain.Account{}, offline)
@@ -172,7 +175,7 @@ func TestDocumentValidationAndRepositoryErrors(t *testing.T) {
 	future := "2999-01-01"
 	require.ErrorIs(t, s.SaveDocument(ctx, hr, 1, "snils", domain.Document{Number: "123", IssuedOn: &future}), domain.Invalid)
 	require.ErrorIs(t, s.SaveDocument(ctx, hr, 1, "passport", domain.Document{Number: "123"}), domain.Invalid)
-	passport := domain.Document{Number: "123", Series: "1234", IssuedBy: "Police", IssuedOn: str("2024-01-01")}
+	passport := domain.Document{Number: "123", Series: "1234", IssuedBy: "Police", IssuedOn: str("2010-01-01")}
 	repo.EXPECT().SaveDocument(ctx, int64(1), "passport", passport).Return(offline)
 	require.ErrorIs(t, s.SaveDocument(ctx, hr, 1, "passport", passport), offline)
 
@@ -193,7 +196,9 @@ func TestAdminValidationAndRepositoryErrors(t *testing.T) {
 	_, _, err = s.Invite(ctx, admin, 0, "a@b.test")
 	require.ErrorIs(t, err, domain.Invalid)
 	repo.EXPECT().Invite(ctx, int64(1), "a@b.test", gomock.Any()).Return(int64(0), offline)
-	_, _, err = s.Invite(ctx, admin, 1, "a@b.test")
+	id, token, err := s.Invite(ctx, admin, 1, "a@b.test")
+	require.Zero(t, id)
+	require.Empty(t, token)
 	require.ErrorIs(t, err, offline)
 
 	require.ErrorIs(t, s.ChangeStatus(ctx, admin, 1, "unknown"), domain.Invalid)

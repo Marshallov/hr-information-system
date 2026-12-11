@@ -1,4 +1,4 @@
--- Run inside a transaction.
+-- IF NOT EXISTS also adopts tables created by earlier HRIS releases.
 CREATE TABLE IF NOT EXISTS employees (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     first_name text NOT NULL,
@@ -17,8 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash text NOT NULL,
     role text NOT NULL CHECK (role IN ('employee', 'hr', 'admin')),
     status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'blocked')),
-    session_version bigint NOT NULL DEFAULT 1,
-    registration_wait interval CHECK (registration_wait >= interval '0')
+    session_version bigint NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS invitations (
@@ -26,7 +25,6 @@ CREATE TABLE IF NOT EXISTS invitations (
     employee_id bigint NOT NULL UNIQUE REFERENCES employees,
     email text NOT NULL UNIQUE,
     token_hash text NOT NULL UNIQUE,
-    issued_at timestamptz NOT NULL DEFAULT now(),
     expires_at timestamptz NOT NULL
 );
 

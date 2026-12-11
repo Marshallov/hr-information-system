@@ -85,16 +85,13 @@ func (s *Store) Accounts(c context.Context, q, role, status string, limit, offse
 		  AND ($2 = '' OR role = $2)
 		  AND ($3 = '' OR status = $3)`
 
-	rows, err := s.Query(c, "SELECT "+accountFields+filter+" ORDER BY id LIMIT $4 OFFSET $5",
+	rows, err := s.Query(c, "SELECT id,coalesce(employee_id,0),email,role,status"+filter+" ORDER BY id LIMIT $4 OFFSET $5",
 		q, role, status, limit, offset)
 	if err != nil {
 		return nil, 0, classify(err)
 	}
 
-	items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.User, error) {
-		a, err := scanAccount(r)
-		return a.User, classify(err)
-	})
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[domain.User])
 	if err != nil {
 		return nil, 0, classify(err)
 	}

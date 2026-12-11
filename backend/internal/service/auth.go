@@ -90,20 +90,23 @@ func (a *Auth) Login(ctx context.Context, email, password string) (domain.User, 
 
 	u, err := a.accounts.AccountByEmail(ctx, email)
 	if errors.Is(err, domain.Missing) {
-		return u.User, "", domain.Unauthorized
+		return domain.User{}, "", domain.Unauthorized
 	}
 	if err != nil {
-		return u.User, "", err
+		return domain.User{}, "", err
 	}
-	if !u.IsActive() || bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)) != nil {
-		return u.User, "", domain.Unauthorized
+	if !u.IsActive() || len(password) > 72 || bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)) != nil {
+		return domain.User{}, "", domain.Unauthorized
 	}
 
 	sessionToken, err := token()
-	if err == nil {
-		err = a.sessions.Save(ctx, digest(sessionToken), u.ID, u.Version)
+	if err != nil {
+		return domain.User{}, "", err
 	}
-	return u.User, sessionToken, err
+	if err := a.sessions.Save(ctx, digest(sessionToken), u.ID, u.Version); err != nil {
+		return domain.User{}, "", err
+	}
+	return u.User, sessionToken, nil
 }
 
 func (a *Auth) Current(ctx context.Context, sessionToken string) (domain.User, error) {
@@ -115,9 +118,12 @@ func (a *Auth) Current(ctx context.Context, sessionToken string) (domain.User, e
 	u, err := a.accounts.AccountByID(ctx, id)
 	// Смена пароля, роли или статуса увеличивает версию аккаунта и отзывает старые сессии.
 	if errors.Is(err, domain.Missing) || err == nil && (!u.IsActive() || v != u.Version) {
-		return u.User, domain.Unauthorized
+		return domain.User{}, domain.Unauthorized
 	}
-	return u.User, err
+	if err != nil {
+		return domain.User{}, err
+	}
+	return u.User, nil
 }
 
 func (a *Auth) Logout(ctx context.Context, sessionToken string) error {
@@ -129,7 +135,7 @@ func (a *Auth) ChangePassword(ctx context.Context, userID int64, old, new string
 	if err != nil {
 		return err
 	}
-	if bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(old)) != nil {
+	if len(old) > 72 || bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(old)) != nil {
 		return domain.Unauthorized
 	}
 

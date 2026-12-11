@@ -49,7 +49,9 @@ func TestSessionLifecycle(t *testing.T) {
 	require.NoError(t, err)
 	account := domain.Account{User: domain.User{ID: 7, Status: domain.UserStatusActive}, PasswordHash: string(hash), Version: 3}
 	repo.EXPECT().AccountByEmail(ctx, "a@b.test").Return(account, nil).Times(2)
-	_, _, err = s.Login(ctx, "a@b.test", "wrong")
+	denied, cookie, err := s.Login(ctx, "a@b.test", "wrong")
+	require.Zero(t, denied)
+	require.Empty(t, cookie)
 	require.ErrorIs(t, err, domain.Unauthorized)
 	var stored string
 	sessions.EXPECT().Save(ctx, gomock.Any(), account.ID, account.Version).Do(func(_ context.Context, key string, _, _ int64) { stored = key })

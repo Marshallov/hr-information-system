@@ -2,6 +2,7 @@ package service
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -80,8 +81,16 @@ func TestAssignmentsAndReports(t *testing.T) {
 	history, err := s.History(ctx, hr, id)
 	require.NoError(t, err)
 	require.Equal(t, []domain.Assignment{assigned}, history)
-	repo.EXPECT().Terminate(ctx, id, assigned.ID, "2024-02-01")
-	require.NoError(t, s.Terminate(ctx, hr, id, assigned.ID, "2024-02-01"))
+	today := time.Now().UTC()
+	for _, offset := range []int{0, 14} {
+		last := today.AddDate(0, 0, offset).Format(time.DateOnly)
+		repo.EXPECT().Terminate(ctx, id, assigned.ID, last)
+		require.NoError(t, s.Terminate(ctx, hr, id, assigned.ID, last))
+	}
+	for _, offset := range []int{-1, 15} {
+		last := today.AddDate(0, 0, offset).Format(time.DateOnly)
+		require.ErrorIs(t, s.Terminate(ctx, hr, id, assigned.ID, last), domain.Invalid)
+	}
 	require.ErrorIs(t, s.Terminate(ctx, hr, id, 0, "2024-01-01"), domain.Invalid)
 	counts := []domain.Count{{Code: "IT", Count: 3}, {Code: "HR", Count: 2}}
 	repo.EXPECT().Stats(ctx, a.Start).Return(counts, nil)
@@ -138,4 +147,24 @@ func TestUpdateEmployeeCanClearOptionalFields(t *testing.T) {
 	got, err := NewPersonnel(repo).UpdateEmployee(t.Context(), hr, id, changes)
 	require.NoError(t, err)
 	require.Equal(t, card, got)
+}
+
+func TestDateInRange(t *testing.T) {
+	latest := time.Date(2028, time.December, 9, 0, 0, 0, 0, time.UTC)
+	for _, date := range []string{"2010-01-01", "2028-02-29", "2028-12-09"} {
+		require.True(t, dateInRange(date, earliestPersonnelDate, latest), date)
+	}
+	for _, date := range []string{"2009-12-31", "2027-02-29", "2028-12-10"} {
+		require.False(t, dateInRange(date, earliestPersonnelDate, latest), date)
+	}
+}
+
+func TestBirthDateBounds(t *testing.T) {
+	now := time.Date(2026, time.December, 9, 0, 0, 0, 0, time.UTC)
+	for _, date := range []string{"1925-12-10", "2000-02-29", "2010-12-09"} {
+		require.NoError(t, validateBirthDate(&date, now), date)
+	}
+	for _, date := range []string{"1925-12-09", "2009-02-29", "2010-12-10"} {
+		require.ErrorIs(t, validateBirthDate(&date, now), domain.Invalid, date)
+	}
 }

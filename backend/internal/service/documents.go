@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strings"
+	"time"
 
 	"hr-information-system/internal/domain"
 )
@@ -31,8 +32,8 @@ func (s *Personnel) SaveDocument(ctx context.Context, actor domain.User, id int6
 	if strings.TrimSpace(doc.Number) == "" {
 		return domain.Explain(domain.Invalid, "Введите номер документа.")
 	}
-	if doc.IssuedOn != nil && !pastOrToday(*doc.IssuedOn) {
-		return domain.Explain(domain.Invalid, "Дата выдачи должна быть корректной и не позднее сегодняшней даты.")
+	if doc.IssuedOn != nil && !dateInRange(*doc.IssuedOn, "0001-01-01", time.Now()) {
+		return domain.Explain(domain.Invalid, "Введите корректную дату выдачи не позднее сегодняшнего дня.")
 	}
 	if kind == "passport" && (doc.Series == "" || doc.IssuedBy == "" || doc.IssuedOn == nil) {
 		return domain.Explain(domain.Invalid, "Для паспорта укажите серию, кем и когда он выдан.")

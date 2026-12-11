@@ -30,15 +30,31 @@ async function dictionaries() {
 const departmentName = (items, code) =>
   items.find((v) => v.code === code)?.name ?? code ?? "—";
 
+function shiftYears(iso, years) {
+  const date = new Date(iso);
+  const year = date.getUTCFullYear() + years;
+  const month = date.getUTCMonth();
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(last, date.getUTCDate())));
+}
+
 function cardFields(c = {}, personal = false) {
+  const day = today();
+  const oldest = shiftYears(day, -101);
+  oldest.setUTCDate(oldest.getUTCDate() + 1);
+  const bounds = {
+    min: oldest.toISOString().slice(0, 10),
+    max: shiftYears(day, -16).toISOString().slice(0, 10),
+  };
+  const historicalBirthDate = c.birthDate && (c.birthDate < bounds.min || c.birthDate > bounds.max);
   const general = [
     field("lastName", "Фамилия", { value: c.lastName, required: true }),
     field("firstName", "Имя", { value: c.firstName, required: true }),
     field("middleName", "Отчество", { value: c.middleName }),
-    field("birthDate", "Дата рождения", {
+    field("birthDate", historicalBirthDate ? `Дата рождения (сейчас ${fmtDate(c.birthDate)})` : "Дата рождения", {
       type: "date",
-      value: c.birthDate,
-      max: today(),
+      value: historicalBirthDate ? "" : c.birthDate,
+      ...bounds,
     }),
     field("sex", "Пол", {
       choices: [["Мужской", "Мужской"], ["Женский", "Женский"]],
@@ -161,7 +177,7 @@ const docNames = {
   "medical-policy": "Полис ОМС",
 };
 
-async function openDocument(path, kind, hr) {
+async function openDocument(path, kind, hr, birthDate) {
   const url = path + "/documents/" + kind;
   let doc;
   try {
@@ -177,9 +193,11 @@ async function openDocument(path, kind, hr) {
       field("series", "Серия", { required: true, value: doc?.series }),
       field("issuedBy", "Кем выдан", { required: true, value: doc?.issuedBy }),
     );
-  fields.push(
+  if (!birthDate) fields.push(el("p", "", "Чтобы указать дату выдачи, сначала заполните дату рождения в карточке."));
+  if (birthDate) fields.push(
     field("issuedOn", "Дата выдачи", {
       type: "date",
+      min: birthDate && kind === "passport" ? shiftYears(birthDate, 14).toISOString().slice(0, 10) : birthDate,
       max: today(),
       required: kind === "passport",
       value: doc?.issuedOn,
@@ -204,6 +222,7 @@ async function openDocument(path, kind, hr) {
       group(
         button(doc ? "Редактировать" : "Добавить", () =>
           edit(docNames[kind], fields, (v) => {
+            if (!birthDate && kind === "passport") throw new Error("Для паспорта заполните дату рождения в карточке.");
             if (!v.issuedOn) delete v.issuedOn;
             return api(url, "PUT", v);
           }),
@@ -297,32 +316,40 @@ export async function card(id, user, go) {
       ]),
     ),
   );
-  if (hr)
-    jobs.append(
-      group(
-        button(active ? "Перевести" : "Оформить назначение", assignment),
-        active
-          ? button("Оформить увольнение", () =>
-              edit(
-                "Увольнение",
-                [
-                  field("lastWorkingDay", "Последний рабочий день", {
-                    type: "date",
-                    min: active.startDate,
-                    max: today(),
-                    required: true,
-                  }),
-                ],
-                (v) =>
-                  api(path + "/termination", "POST", {
-                    ...v,
-                    assignmentId: active.id,
-                  }),
-              ),
-            )
-          : null,
-      ),
+  function offsetDay(day, days) {
+    const date = new Date(day);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  }
+
+  function terminate() {
+    const filedOn = today();
+    edit(
+      "Увольнение",
+      [
+        el("p", "", "Дата оформления увольнения — " + fmtDate(filedOn)),
+        field("lastWorkingDay", "Последний рабочий день", {
+          type: "date",
+          min: filedOn,
+          max: offsetDay(filedOn, 14),
+          value: filedOn,
+          required: true,
+        }),
+      ],
+      (v) => api(path + "/termination", "POST", { ...v, assignmentId: active.id }),
     );
+  }
+
+  if (hr) {
+    if (active?.endDate) {
+      jobs.append(el("p", "", "Последний рабочий день — " + fmtDate(offsetDay(active.endDate, -1))));
+    } else {
+      jobs.append(group(
+        button(active ? "Перевести" : "Оформить назначение", assignment),
+        active ? button("Оформить увольнение", terminate) : null,
+      ));
+    }
+  }
   return [
     bar(fullName(c)),
     panel(
@@ -340,7 +367,7 @@ export async function card(id, user, go) {
       "Документы",
       group(
         ...Object.entries(docNames).map(([k, n]) =>
-          button(n, () => openDocument(path, k, hr)),
+          button(n, () => openDocument(path, k, hr, c.birthDate)),
         ),
       ),
     ),

@@ -1417,6 +1417,7 @@ components:
           format: int64
           minimum: 1
         lastWorkingDay:
+          description: От даты оформления (текущая дата UTC) до 14 календарных дней после неё включительно.
           type: string
           format: date
       additionalProperties: false
